@@ -1,0 +1,14 @@
+name: Build Retro-Go ESP32-S3
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.2.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build IMG
+        run: python3 rg_tool.py build-img --target esp32-s3-devkit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retro-go-esp32s3-snes
+          path: build/*.img
