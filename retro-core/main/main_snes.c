@@ -322,8 +322,8 @@ void snes_main(void)
     Settings.HBlankStart = (256 * Settings.H_Max) / SNES_HCOUNTER_MAX;
     Settings.SoundPlaybackRate = AUDIO_SAMPLE_RATE;
     Settings.SoundInputRate = AUDIO_SAMPLE_RATE;
-    Settings.DisableSoundEcho = false;
-    Settings.InterpolatedSound = true;
+    Settings.DisableSoundEcho = true;
+    Settings.InterpolatedSound = false;
 
     if (!S9xInitDisplay())
         RG_PANIC("Display init failed!");
