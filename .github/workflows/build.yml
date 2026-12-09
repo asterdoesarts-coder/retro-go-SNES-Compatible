@@ -3,7 +3,7 @@ on: [workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.2.3
+    container: espressif/idf:v5.5.1
     steps:
       - uses: actions/checkout@v4
         with:
