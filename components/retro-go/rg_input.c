@@ -11,6 +11,110 @@
 // This is a lazy way to silence deprecation notices on some esp-idf versions...
 // This hardcoded value is the first thing to check if something stops working!
 #define ADC_ATTEN_DB_11 3
+#include <rom/ets_sys.h>
+
+#define PSX_DATA_PIN 15
+#define PSX_CMD_PIN  16
+#define PSX_ATT_PIN  17
+#define PSX_CLK_PIN  18
+
+static void psx_init(void)
+{
+    gpio_reset_pin(PSX_DATA_PIN);
+    gpio_reset_pin(PSX_CMD_PIN);
+    gpio_reset_pin(PSX_ATT_PIN);
+    gpio_reset_pin(PSX_CLK_PIN);
+
+    gpio_set_direction(PSX_DATA_PIN, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(PSX_DATA_PIN, GPIO_PULLUP_ONLY);
+    gpio_set_direction(PSX_CMD_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_direction(PSX_ATT_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_direction(PSX_CLK_PIN, GPIO_MODE_OUTPUT);
+
+    gpio_set_level(PSX_ATT_PIN, 1);
+    gpio_set_level(PSX_CLK_PIN, 1);
+}
+
+static uint8_t psx_transfer(uint8_t cmd)
+{
+    uint8_t data = 0;
+    for (int i = 0; i < 8; i++)
+    {
+        gpio_set_level(PSX_CMD_PIN, (cmd >> i) & 1);
+        gpio_set_level(PSX_CLK_PIN, 0);
+        ets_delay_us(5);
+        if (gpio_get_level(PSX_DATA_PIN))
+            data |= (1 << i);
+        gpio_set_level(PSX_CLK_PIN, 1);
+        ets_delay_us(5);
+    }
+    return data;
+}
+
+static uint32_t psx_read_gamepad(void)
+{
+    static bool initialized = false;
+    if (!initialized)
+    {
+        psx_init();
+        initialized = true;
+    }
+
+    uint8_t rx[9] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+
+    gpio_set_level(PSX_ATT_PIN, 0);
+    ets_delay_us(15);
+
+    rx[0] = psx_transfer(0x01);
+    rx[1] = psx_transfer(0x42);
+    rx[2] = psx_transfer(0x00);
+
+    if (rx[2] == 0x5A)
+    {
+        rx[3] = psx_transfer(0x00);
+        rx[4] = psx_transfer(0x00);
+        if (rx[1] == 0x73)
+        {
+            rx[5] = psx_transfer(0x00);
+            rx[6] = psx_transfer(0x00);
+            rx[7] = psx_transfer(0x00);
+            rx[8] = psx_transfer(0x00);
+        }
+    }
+
+    gpio_set_level(PSX_ATT_PIN, 1);
+
+    if (rx[2] != 0x5A)
+        return 0;
+
+    uint32_t state = 0;
+
+    if (!(rx[3] & (1 << 0))) state |= RG_KEY_SELECT;
+    if (!(rx[3] & (1 << 3))) state |= RG_KEY_START;
+    if (!(rx[3] & (1 << 4))) state |= RG_KEY_UP;
+    if (!(rx[3] & (1 << 5))) state |= RG_KEY_RIGHT;
+    if (!(rx[3] & (1 << 6))) state |= RG_KEY_DOWN;
+    if (!(rx[3] & (1 << 7))) state |= RG_KEY_LEFT;
+
+    if (!(rx[4] & (1 << 0))) state |= RG_KEY_MENU;
+    if (!(rx[4] & (1 << 1))) state |= RG_KEY_OPTION;
+    if (!(rx[4] & (1 << 2))) state |= RG_KEY_L;
+    if (!(rx[4] & (1 << 3))) state |= RG_KEY_R;
+    if (!(rx[4] & (1 << 4))) state |= RG_KEY_X;
+    if (!(rx[4] & (1 << 5))) state |= RG_KEY_A;
+    if (!(rx[4] & (1 << 6))) state |= RG_KEY_B;
+    if (!(rx[4] & (1 << 7))) state |= RG_KEY_Y;
+
+    if (rx[1] == 0x73)
+    {
+        if (rx[7] < 70)  state |= RG_KEY_LEFT;
+        if (rx[7] > 185) state |= RG_KEY_RIGHT;
+        if (rx[8] < 70)  state |= RG_KEY_UP;
+        if (rx[8] > 185) state |= RG_KEY_DOWN;
+    }
+
+    return state;
+}
 #else
 #include <SDL2/SDL.h>
 #endif
@@ -106,6 +210,9 @@ bool rg_input_read_battery_raw(rg_battery_t *out)
 bool rg_input_read_gamepad_raw(uint32_t *out)
 {
     uint32_t state = 0;
+#ifdef ESP_PLATFORM
+    state |= psx_read_gamepad();
+#endif
 
 #if defined(RG_GAMEPAD_ADC_MAP)
     static int old_adc_values[RG_COUNT(keymap_adc)];
@@ -268,6 +375,11 @@ static void input_task(void *arg)
 void rg_input_init(void)
 {
     RG_ASSERT(!input_task_running, "Input already initialized!");
+    #ifdef ESP_PLATFORM
+    gamepad_mapped |= RG_KEY_UP | RG_KEY_RIGHT | RG_KEY_DOWN | RG_KEY_LEFT |
+                      RG_KEY_SELECT | RG_KEY_START | RG_KEY_MENU | RG_KEY_OPTION |
+                      RG_KEY_A | RG_KEY_B | RG_KEY_X | RG_KEY_Y | RG_KEY_L | RG_KEY_R;
+#endif
 
 #if defined(RG_GAMEPAD_ADC_MAP)
     RG_LOGI("Initializing ADC gamepad driver...");
