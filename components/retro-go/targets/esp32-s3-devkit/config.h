@@ -46,7 +46,7 @@
 
 // Input
 // Refer to rg_input.h to see all available RG_KEY_* and RG_GAMEPAD_*_MAP types
-#define RG_GAMEPAD_ADC_MAP {\
+/*#define RG_GAMEPAD_ADC_MAP {\
     {RG_KEY_UP,    ADC_UNIT_1, ADC_CHANNEL_5, ADC_ATTEN_DB_11, 3072, 4096},\
     {RG_KEY_RIGHT, ADC_UNIT_1, ADC_CHANNEL_6, ADC_ATTEN_DB_11, 1024, 3071},\
     {RG_KEY_DOWN,  ADC_UNIT_1, ADC_CHANNEL_5, ADC_ATTEN_DB_11, 1024, 3071},\
@@ -63,7 +63,7 @@
     {RG_KEY_Y,      .num = GPIO_NUM_1,  .pullup = 1, .level = 0},\
     {RG_KEY_L,      .num = GPIO_NUM_19, .pullup = 1, .level = 0},\
     {RG_KEY_R,      .num = GPIO_NUM_20, .pullup = 1, .level = 0},\
-}
+}*/
 
 // Battery
 #define RG_BATTERY_DRIVER           1
