@@ -22,8 +22,7 @@ __license__ = "GPLv3"
 #include "gwenesis_io.h"
 #include "gwenesis_savestate.h"
 
-unsigned short button_state[3] = {0xffff, 0xffff, 0xffff};
-static unsigned char th_counter[3] = {0, 0, 0};
+unsigned char button_state[3]= {0xff,0xff,0xff};
 
 /* Button mapping 
     7 6 5 4 3 2 1 0
@@ -147,62 +146,29 @@ void gwenesis_io_pad_press_button(int pad, int button)
 static inline void gwenesis_io_pad_write(int pad, int value)
 {
     unsigned char mask = io_reg[pad + 4];
-    unsigned char old_th = gwenesis_io_pad_state[pad] & 0x40;
 
-    gwenesis_io_pad_state[pad] &= ~mask;
+     gwenesis_io_pad_state[pad] &= ~mask;
     gwenesis_io_pad_state[pad] |= value & mask;
-
-    unsigned char new_th = gwenesis_io_pad_state[pad] & 0x40;
-    if (!old_th && new_th) // Rising edge of TH
-    {
-        th_counter[pad] = (th_counter[pad] + 1) & 3;
-    }
+ 
 }
 
-static inline unsigned char gwenesis_io_pad_read(int pad)
+static inline  unsigned char gwenesis_io_pad_read(int pad)
 {
     unsigned char value;
-
+ 
     /* get host button */
     gwenesis_io_get_buttons();
 
     value = gwenesis_io_pad_state[pad] & 0x40;
     value |= 0x3f;
 
-    if (th_counter[pad] == 2)
+    if (value & 0x40)
     {
-        if (value & 0x40) // TH=1 on 3rd cycle: low 4 bits = 0x0F, bits 4-5 = C, B
-        {
-            value &= (button_state[pad] & 0x30) | 0x0F;
-        }
-        else // TH=0 on 3rd cycle: low 4 bits = Z, Y, X, Mode (bits 8..11 of button_state)
-        {
-            value &= ((button_state[pad] >> 8) & 0x0F) | ((button_state[pad] >> 2) & 0x30);
-            value &= ~0x0F; // Identify as 6-button controller!
-            value |= ((button_state[pad] >> 8) & 0x0F);
-        }
-    }
-    else if (th_counter[pad] == 3)
-    {
-        if (value & 0x40) // TH=1 on 4th cycle: Z, Y, X, Mode in low 4 bits
-        {
-            value &= ((button_state[pad] >> 8) & 0x0F) | (button_state[pad] & 0x30);
-        }
-        else // TH=0 on 4th cycle: low 4 bits = 0x0F (6-button signature)
-        {
-            value &= ((button_state[pad] >> 2) & 0x30) | 0x0F;
-        }
+        value &= (button_state[pad] & 0x3f);
     }
     else
     {
-        if (value & 0x40)
-        {
-            value &= (button_state[pad] & 0x3f);
-        }
-        else
-        {
-            value &= ((button_state[pad] & 3) | ((button_state[pad] >> 2) & 0x30));
-        }
+        value &= ((button_state[pad] & 3) | ((button_state[pad] >> 2) & 0x30));
     }
     return value;
 }
