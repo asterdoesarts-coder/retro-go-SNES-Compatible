@@ -42,12 +42,13 @@ static uint8_t psx_transfer(uint8_t cmd)
     {
         gpio_set_level(PSX_CMD_PIN, (cmd >> i) & 1);
         gpio_set_level(PSX_CLK_PIN, 0);
-        ets_delay_us(2);
+        ets_delay_us(6);
         if (gpio_get_level(PSX_DATA_PIN))
             data |= (1 << i);
         gpio_set_level(PSX_CLK_PIN, 1);
-        ets_delay_us(2);
+        ets_delay_us(6);
     }
+    ets_delay_us(12); // Give the Sony MCU a brief breath between bytes
     return data;
 }
 
@@ -66,7 +67,7 @@ static uint32_t psx_read_gamepad(void)
     uint8_t rx[9] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
     gpio_set_level(PSX_ATT_PIN, 0);
-    ets_delay_us(8);
+    ets_delay_us(15);
 
     rx[0] = psx_transfer(0x01);
     rx[1] = psx_transfer(0x42);
