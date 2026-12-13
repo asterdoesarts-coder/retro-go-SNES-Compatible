@@ -274,9 +274,9 @@ void app_main(void)
         RG_KEY_A,      // 5: Genesis C (Circle)
         RG_KEY_Y,      // 6: Genesis A (Square)
         RG_KEY_START,  // 7: Start
-        RG_KEY_R,      // 8: Genesis Z (R1)
-        RG_KEY_X,      // 9: Genesis Y (Triangle)
-        RG_KEY_L,      // 10: Genesis X (L1)
+        RG_KEY_L,      // 8: Genesis Z (L1 = High Kick)
+        RG_KEY_R,      // 9: Genesis Y (R1)
+        RG_KEY_X,      // 10: Genesis X (Triangle = High Punch)
         RG_KEY_SELECT, // 11: Mode (Select)
     };
     uint32_t joystick = 0, joystick_old;
