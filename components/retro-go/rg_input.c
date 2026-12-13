@@ -121,16 +121,16 @@ static uint32_t psx_read_gamepad(void)
     if (!(rx[4] & (1 << 6))) state |= RG_KEY_B;      // Cross -> B
     if (!(rx[4] & (1 << 7))) state |= RG_KEY_Y;      // Square -> Y
 
-    // Dual Analog Sticks (when ANALOG red LED is lit)
+        // Dual Analog Sticks (when ANALOG red LED is lit)
     if (rx[1] == 0x73)
     {
-        // Left Stick: Walk Forward/Back & Strafe Left/Right (L/R)
+        // Left Stick: Walk Up/Down & Move Left/Right (works in SMW, SMB1, AND Doom)
         if (rx[8] < 70)  state |= RG_KEY_UP;
         if (rx[8] > 185) state |= RG_KEY_DOWN;
-        if (rx[7] < 70)  state |= RG_KEY_L;     // Strafe Left in Doom (or Turn Left in other games)
-        if (rx[7] > 185) state |= RG_KEY_R;     // Strafe Right in Doom
+        if (rx[7] < 70)  state |= RG_KEY_LEFT;
+        if (rx[7] > 185) state |= RG_KEY_RIGHT;
 
-        // Right Stick: Turn/Tilt Camera Left & Right
+        // Right Stick: Turn Camera Left/Right in Doom (also works as Left/Right)
         if (rx[5] < 70)  state |= RG_KEY_LEFT;
         if (rx[5] > 185) state |= RG_KEY_RIGHT;
     }
