@@ -103,6 +103,7 @@ static uint32_t psx_read_gamepad(void)
     miss_count = 0;
     uint32_t state = 0;
 
+        // Digital D-Pad, Start, Select
     if (!(rx[3] & (1 << 0))) state |= RG_KEY_SELECT;
     if (!(rx[3] & (1 << 3))) state |= RG_KEY_START;
     if (!(rx[3] & (1 << 4))) state |= RG_KEY_UP;
@@ -110,21 +111,28 @@ static uint32_t psx_read_gamepad(void)
     if (!(rx[3] & (1 << 6))) state |= RG_KEY_DOWN;
     if (!(rx[3] & (1 << 7))) state |= RG_KEY_LEFT;
 
-    if (!(rx[4] & (1 << 0))) state |= RG_KEY_MENU;
-    if (!(rx[4] & (1 << 1))) state |= RG_KEY_OPTION;
-    if (!(rx[4] & (1 << 2))) state |= RG_KEY_L;
-    if (!(rx[4] & (1 << 3))) state |= RG_KEY_R;
-    if (!(rx[4] & (1 << 4))) state |= RG_KEY_X;
-    if (!(rx[4] & (1 << 5))) state |= RG_KEY_A;
-    if (!(rx[4] & (1 << 6))) state |= RG_KEY_B;
-    if (!(rx[4] & (1 << 7))) state |= RG_KEY_Y;
+    // Face & Shoulder Buttons
+    if (!(rx[4] & (1 << 0))) state |= RG_KEY_MENU;   // L2 -> Retro-Go Menu
+    if (!(rx[4] & (1 << 1))) state |= RG_KEY_OPTION; // R2 -> Retro-Go Option
+    if (!(rx[4] & (1 << 2))) state |= RG_KEY_L;      // L1 -> L
+    if (!(rx[4] & (1 << 3))) state |= RG_KEY_R;      // R1 -> R
+    if (!(rx[4] & (1 << 4))) state |= RG_KEY_X;      // Triangle -> X
+    if (!(rx[4] & (1 << 5))) state |= RG_KEY_A;      // Circle -> A
+    if (!(rx[4] & (1 << 6))) state |= RG_KEY_B;      // Cross -> B
+    if (!(rx[4] & (1 << 7))) state |= RG_KEY_Y;      // Square -> Y
 
+    // Dual Analog Sticks (when ANALOG red LED is lit)
     if (rx[1] == 0x73)
     {
-        if (rx[7] < 70)  state |= RG_KEY_LEFT;
-        if (rx[7] > 185) state |= RG_KEY_RIGHT;
+        // Left Stick: Walk Forward/Back & Strafe Left/Right (L/R)
         if (rx[8] < 70)  state |= RG_KEY_UP;
         if (rx[8] > 185) state |= RG_KEY_DOWN;
+        if (rx[7] < 70)  state |= RG_KEY_L;     // Strafe Left in Doom (or Turn Left in other games)
+        if (rx[7] > 185) state |= RG_KEY_R;     // Strafe Right in Doom
+
+        // Right Stick: Turn/Tilt Camera Left & Right
+        if (rx[5] < 70)  state |= RG_KEY_LEFT;
+        if (rx[5] > 185) state |= RG_KEY_RIGHT;
     }
 
     last_valid_state = state;
