@@ -1591,10 +1591,10 @@ static rg_gui_event_t speedup_update_cb(rg_gui_option_t *option, rg_gui_event_t 
 {
     if (event == RG_DIALOG_PREV || event == RG_DIALOG_NEXT)
     {
-        float change = (event == RG_DIALOG_NEXT) ? 0.1f : -0.1f;
+        float change = (event == RG_DIALOG_NEXT) ? 0.05f : -0.05f;
         rg_system_set_app_speed(rg_system_get_app_speed() + change);
     }
-    sprintf(option->value, "%.1fx", rg_system_get_app_speed());
+    sprintf(option->value, "%.2fx", rg_system_get_app_speed());
     return RG_DIALOG_VOID;
 }
 
