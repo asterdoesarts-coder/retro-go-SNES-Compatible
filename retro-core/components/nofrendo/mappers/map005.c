@@ -77,7 +77,18 @@ static struct
     uint8 color;
     uint8 tile;
 } fill_mode;
+static uint8 *mmc5_wram = NULL;
+static uint8 prg_ram_bank = 0;
 
+static void prg_ram_update(void)
+{
+    if (!mmc5_wram) return;
+    uint8 *bank_ptr = mmc5_wram + ((prg_ram_bank & 0x07) * 0x2000);
+    nes6502_context cpu;
+    nes6502_getcontext(&cpu);
+    cpu.mem_page[3] = bank_ptr - 0x6000;
+    nes6502_setcontext(&cpu);
+}
 
 static void prg_setbank(int size, uint32 address, int bank)
 {
@@ -246,8 +257,9 @@ static void map_write(uint32 address, uint8 value)
         break;
 
     case 0x5113:
-        /* PRG Bankswitching */
-        break;
+      prg_ram_bank = value & 0x07;
+      prg_ram_update();
+      break;
 
     case 0x5114:
     case 0x5115:
@@ -469,6 +481,10 @@ static void map_setstate(uint8 *state)
 static void map_init(rom_t *cart)
 {
     exram.data = ppu_getnametable(2);
+      if (!mmc5_wram)
+      mmc5_wram = calloc(1, 0x10000);
+  prg_ram_bank = 0;
+  prg_ram_update();
 
     irq.scanline = irq.enabled = 0;
     irq.status = 0;
