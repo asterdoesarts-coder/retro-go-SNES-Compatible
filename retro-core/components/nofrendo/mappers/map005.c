@@ -80,14 +80,16 @@ static struct
 static uint8 *mmc5_wram = NULL;
 static uint8 prg_ram_bank = 0;
 
-static void prg_ram_update(void)
+static uint8 map_wram_read(uint32 address)
+{
+    if (!mmc5_wram) return 0xFF;
+    return mmc5_wram[((prg_ram_bank & 0x07) * 0x2000) + (address - 0x6000)];
+}
+
+static void map_wram_write(uint32 address, uint8 value)
 {
     if (!mmc5_wram) return;
-    uint8 *bank_ptr = mmc5_wram + ((prg_ram_bank & 0x07) * 0x2000);
-    nes6502_context cpu;
-    nes6502_getcontext(&cpu);
-    cpu.mem_page[3] = bank_ptr - 0x6000;
-    nes6502_setcontext(&cpu);
+    mmc5_wram[((prg_ram_bank & 0x07) * 0x2000) + (address - 0x6000)] = value;
 }
 
 static void prg_setbank(int size, uint32 address, int bank)
@@ -256,10 +258,9 @@ static void map_write(uint32 address, uint8 value)
         nametable_fill();
         break;
 
-    case 0x5113:
-      prg_ram_bank = value & 0x07;
-      prg_ram_update();
-      break;
+        case 0x5113:
+        prg_ram_bank = value & 0x07;
+        break;
 
     case 0x5114:
     case 0x5115:
@@ -481,10 +482,9 @@ static void map_setstate(uint8 *state)
 static void map_init(rom_t *cart)
 {
     exram.data = ppu_getnametable(2);
-      if (!mmc5_wram)
-      mmc5_wram = calloc(1, 0x10000);
-  prg_ram_bank = 0;
-  prg_ram_update();
+     if (!mmc5_wram)
+        mmc5_wram = calloc(1, 0x10000);
+    prg_ram_bank = 0;
 
     irq.scanline = irq.enabled = 0;
     irq.status = 0;
@@ -528,11 +528,13 @@ mapintf_t map5_intf =
     .mem_read   = {
         { 0x5100, 0x5BFF, map_read },
         { 0x5C00, 0x5FFF, map_exram_read },
+        { 0x6000, 0x7FFF, map_wram_read },
     },
     .mem_write  = {
         // { 0x5000, 0x50FF, map_sound },
         { 0x5100, 0x5BFF, map_write },
         { 0x5C00, 0x5FFF, map_exram_write },
+        { 0x6000, 0x7FFF, map_wram_write },
         { 0x8000, 0xFFFF, map_write },
     },
 };
