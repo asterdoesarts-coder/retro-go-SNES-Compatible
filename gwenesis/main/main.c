@@ -331,7 +331,8 @@ void app_main(void)
         sn76489_index = 0;
 
         scan_line = 0;
-
+     extern void gwenesis_io_pad_reset(void);
+     gwenesis_io_pad_reset();
         while (scan_line < lines_per_frame)
         {
             m68k_run(system_clock + VDP_CYCLES_PER_LINE);
