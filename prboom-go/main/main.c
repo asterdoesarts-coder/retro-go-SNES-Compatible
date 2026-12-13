@@ -88,15 +88,18 @@ static const struct {int mask; int *key;} keymap[] = {
     {RG_KEY_DOWN, &key_down},
     {RG_KEY_LEFT, &key_left},
     {RG_KEY_RIGHT, &key_right},
-    {RG_KEY_A, &key_fire},
-    {RG_KEY_A, &key_enter},
-    {RG_KEY_B, &key_speed},
-    {RG_KEY_B, &key_strafe},
-    {RG_KEY_B, &key_backspace},
-    {RG_KEY_MENU, &key_escape},
-    {RG_KEY_OPTION, &key_map},
-    {RG_KEY_START, &key_use},
-    {RG_KEY_SELECT, &key_weapontoggle},
+    {RG_KEY_R, &key_fire},           // R1 = Shoot / Fire
+    {RG_KEY_L, &key_use},            // L1 = Open Doors / Flip Switches
+    {RG_KEY_A, &key_fire},           // Circle = Fire / Menu Select
+    {RG_KEY_A, &key_enter},          // Circle = Menu Confirm
+    {RG_KEY_B, &key_use},            // Cross = Open Doors / Use
+    {RG_KEY_B, &key_backspace},      // Cross = Menu Back
+    {RG_KEY_X, &key_speed},          // Triangle = Run
+    {RG_KEY_Y, &key_strafe},         // Square = Hold to Strafe
+    {RG_KEY_MENU, &key_escape},      // L2 = Doom Menu
+    {RG_KEY_OPTION, &key_map},       // R2 = Automap
+    {RG_KEY_START, &key_enter},      // Start = Confirm
+    {RG_KEY_SELECT, &key_weapontoggle}, // Select = Switch Weapon
 };
 
 static const char *SETTING_GAMMA = "Gamma";
