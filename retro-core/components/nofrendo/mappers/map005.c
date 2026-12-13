@@ -163,12 +163,16 @@ static void chr_update()
 static inline void chr_switch(int reg, int value)
 {
     chr_banks[reg] = value | chr_upper_bits;
-    // chr_update();
+    bool large_spr = nes_getptr()->ppu->obj_height == 16;
 
-    if (reg >= 8)
-        mmc_bankvrom(1, 0x1000 + (reg - 8) * 0x400, chr_banks[reg]);
-    else
+    if (reg < 8)
+    {
         mmc_bankvrom(1, reg * 0x400, chr_banks[reg]);
+    }
+    else if (!large_spr)
+    {
+        mmc_bankvrom(1, 0x1000 + (reg - 8) * 0x400, chr_banks[reg]);
+    }
 }
 
 static inline void nametable_update(uint8 value)
