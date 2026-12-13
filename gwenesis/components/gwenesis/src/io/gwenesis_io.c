@@ -22,7 +22,15 @@ __license__ = "GPLv3"
 #include "gwenesis_io.h"
 #include "gwenesis_savestate.h"
 
-unsigned char button_state[3]= {0xff,0xff,0xff};
+unsigned short button_state[3] = {0xffff, 0xffff, 0xffff};
+static unsigned char th_counter[3] = {0, 0, 0};
+
+void gwenesis_io_pad_reset(void)
+{
+    th_counter[0] = 0;
+    th_counter[1] = 0;
+    th_counter[2] = 0;
+}
 
 /* Button mapping 
     7 6 5 4 3 2 1 0
@@ -146,29 +154,43 @@ void gwenesis_io_pad_press_button(int pad, int button)
 static inline void gwenesis_io_pad_write(int pad, int value)
 {
     unsigned char mask = io_reg[pad + 4];
+    unsigned char old_th = gwenesis_io_pad_state[pad] & 0x40;
 
-     gwenesis_io_pad_state[pad] &= ~mask;
+    gwenesis_io_pad_state[pad] &= ~mask;
     gwenesis_io_pad_state[pad] |= value & mask;
- 
+
+    unsigned char new_th = gwenesis_io_pad_state[pad] & 0x40;
+    if (!old_th && new_th) // Rising edge of TH advances step
+    {
+        th_counter[pad]++;
+    }
 }
 
-static inline  unsigned char gwenesis_io_pad_read(int pad)
+static inline unsigned char gwenesis_io_pad_read(int pad)
 {
     unsigned char value;
- 
-    /* get host button */
+
     gwenesis_io_get_buttons();
 
     value = gwenesis_io_pad_state[pad] & 0x40;
     value |= 0x3f;
 
-    if (value & 0x40)
+    if (th_counter[pad] == 2 && !(value & 0x40))
     {
-        value &= (button_state[pad] & 0x3f);
+        // 3rd TH=0: return 0x00 in lower 4 bits to identify 6-button pad
+        value &= ((button_state[pad] >> 2) & 0x30);
+    }
+    else if (th_counter[pad] == 3 && (value & 0x40))
+    {
+        // 4th TH=1: return Mode(3), X(2), Y(1), Z(0) in lower 4 bits
+        value &= ((button_state[pad] >> 8) & 0x0F) | (button_state[pad] & 0x30);
     }
     else
     {
-        value &= ((button_state[pad] & 3) | ((button_state[pad] >> 2) & 0x30));
+        if (value & 0x40)
+            value &= (button_state[pad] & 0x3f);
+        else
+            value &= ((button_state[pad] & 3) | ((button_state[pad] >> 2) & 0x30));
     }
     return value;
 }
