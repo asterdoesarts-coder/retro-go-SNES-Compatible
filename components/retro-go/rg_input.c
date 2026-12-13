@@ -42,11 +42,11 @@ static uint8_t psx_transfer(uint8_t cmd)
     {
         gpio_set_level(PSX_CMD_PIN, (cmd >> i) & 1);
         gpio_set_level(PSX_CLK_PIN, 0);
-        ets_delay_us(5);
+        ets_delay_us(2);
         if (gpio_get_level(PSX_DATA_PIN))
             data |= (1 << i);
         gpio_set_level(PSX_CLK_PIN, 1);
-        ets_delay_us(5);
+        ets_delay_us(2);
     }
     return data;
 }
@@ -54,6 +54,9 @@ static uint8_t psx_transfer(uint8_t cmd)
 static uint32_t psx_read_gamepad(void)
 {
     static bool initialized = false;
+    static uint32_t last_valid_state = 0;
+    static uint8_t miss_count = 0;
+
     if (!initialized)
     {
         psx_init();
@@ -63,13 +66,16 @@ static uint32_t psx_read_gamepad(void)
     uint8_t rx[9] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
     gpio_set_level(PSX_ATT_PIN, 0);
-    ets_delay_us(15);
+    ets_delay_us(8);
 
     rx[0] = psx_transfer(0x01);
     rx[1] = psx_transfer(0x42);
     rx[2] = psx_transfer(0x00);
 
-    if (rx[2] == 0x5A)
+    // Accept both Digital (0x41) and Analog (0x73) valid responses
+    bool valid = (rx[2] == 0x5A) && (rx[1] == 0x41 || rx[1] == 0x73);
+
+    if (valid)
     {
         rx[3] = psx_transfer(0x00);
         rx[4] = psx_transfer(0x00);
@@ -84,9 +90,16 @@ static uint32_t psx_read_gamepad(void)
 
     gpio_set_level(PSX_ATT_PIN, 1);
 
-    if (rx[2] != 0x5A)
+    if (!valid)
+    {
+        // Hold last button state across brief glitches instead of stuttering
+        if (++miss_count <= 4)
+            return last_valid_state;
+        last_valid_state = 0;
         return 0;
+    }
 
+    miss_count = 0;
     uint32_t state = 0;
 
     if (!(rx[3] & (1 << 0))) state |= RG_KEY_SELECT;
@@ -113,6 +126,7 @@ static uint32_t psx_read_gamepad(void)
         if (rx[8] > 185) state |= RG_KEY_DOWN;
     }
 
+    last_valid_state = state;
     return state;
 }
 #else
