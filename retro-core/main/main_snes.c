@@ -300,16 +300,16 @@ void snes_main(void)
 
     update_keymap(rg_settings_get_number(NS_APP, SETTING_KEYMAP, 0));
 
-    Settings.CyclesPercentage = 100;
-    Settings.H_Max = SNES_CYCLES_PER_SCANLINE;
-    Settings.FrameTimePAL = 20000;
-    Settings.FrameTimeNTSC = 16667;
-    Settings.ControllerOption = SNES_JOYPAD;
-    Settings.HBlankStart = (256 * Settings.H_Max) / SNES_HCOUNTER_MAX;
-    Settings.SoundPlaybackRate = AUDIO_SAMPLE_RATE;
-    Settings.SoundInputRate = AUDIO_SAMPLE_RATE;
-    Settings.DisableSoundEcho = true;
-    Settings.InterpolatedSound = false;
+     Settings.CyclesPercentage = 80;
+     Settings.H_Max = SNES_CYCLES_PER_SCANLINE;
+     Settings.FrameTimePAL = 20000;
+     Settings.FrameTimeNTSC = 16667;
+     Settings.ControllerOption = SNES_JOYPAD;
+     Settings.HBlankStart = (256 * Settings.H_Max) / SNES_HCOUNTER_MAX;
+     Settings.SoundPlaybackRate = 16000;
+     Settings.SoundInputRate = 16000;
+     Settings.DisableSoundEcho = true;
+     Settings.InterpolatedSound = false;
 
     if (!S9xInitDisplay())
         RG_PANIC("Display init failed!");
@@ -350,7 +350,7 @@ void snes_main(void)
     }
 
     rg_system_set_tick_rate(Memory.ROMFramesPerSecond);
-    app->frameskip = 3;
+     app->frameskip = 1;
 
     bool menuCancelled = false;
     bool menuPressed = false;
