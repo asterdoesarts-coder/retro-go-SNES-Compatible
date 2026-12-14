@@ -8,6 +8,7 @@ FW_FORMAT = "none"
 # Default apps to build when none is specified (comment to build all)
 # DEFAULT_APPS = "launcher prboom-go"
 PROJECT_APPS['boot-menu'] = [0, 16, 1048576]
+PROJECT_APPS['launcher']  = [0, 16, 1048576]
 PROJECT_APPS['ext-app']   = [0, 16, 1572864]
 PROJECT_APPS['ext-app2']  = [0, 16, 1572864]
 DEFAULT_APPS = "boot-menu retro-core prboom-go gwenesis fmsx launcher ext-app ext-app2"
