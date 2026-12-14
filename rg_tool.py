@@ -89,7 +89,8 @@ def build_image(apps, output_file, img_type="odroid", fatsize=0, target="unknown
         if part[0] == 0 and (part[1] & 0xF0) == 0x10:  # Rewrite OTA indexes to maintain order
             subtype = ota_next_id
             ota_next_id += 1
-        args += [str(part[0]), str(subtype), str(part[2]), app, os.path.join(app, "build", app + ".bin")]
+            bin_path = "none" if app.startswith("ext-app") else os.path.join(app, "build", app + ".bin")
+        args += [str(part[0]), str(subtype), str(part[2]), app, bin_path]
     if fatsize:
         args += ["1", "129", fatsize, "vfs", "none"]
 
@@ -206,10 +207,11 @@ try:
         for app in apps:
             clean_app(app)
 
-    if command in ["build", "build-fw", "build-img", "release", "run", "profile", "install"]:
+        if command in ["build", "build-fw", "build-img", "release", "run", "profile", "install"]:
         print("=== Step: Building ===\n")
         for app in apps:
-            build_app(app, args.target, command == "profile", args.no_networking, command == "release")
+            if not app.startswith("ext-app"):
+                build_app(app, args.target, command == "profile", args.no_networking, command == "release")
 
     if command in ["build-fw", "release"]:
         print("=== Step: Packing ===\n")
