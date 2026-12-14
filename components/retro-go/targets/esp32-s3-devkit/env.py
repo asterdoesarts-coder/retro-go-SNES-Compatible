@@ -7,3 +7,5 @@ IDF_TARGET = "esp32s3"
 FW_FORMAT = "none"
 # Default apps to build when none is specified (comment to build all)
 # DEFAULT_APPS = "launcher prboom-go"
+PROJECT_APPS['ext-app'] = [0, 16, 1572864]
+DEFAULT_APPS = "launcher retro-core prboom-go gwenesis fmsx ext-app"
