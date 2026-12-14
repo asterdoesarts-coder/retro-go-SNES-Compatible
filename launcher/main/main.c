@@ -449,11 +449,7 @@ void app_main(void)
         app = rg_system_init(32000, &handlers, NULL);
     app->configNs = "launcher";
     app->isLauncher = true;
-
-    if (rg_input_read_gamepad() & RG_KEY_SELECT)
-    {
-        rg_system_switch_app("ext-app", NULL, NULL, 0);
-    }
+    
 
     if (!rg_storage_ready())
     {
