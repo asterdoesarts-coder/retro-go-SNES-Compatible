@@ -447,11 +447,14 @@ void app_main(void)
     };
 
         app = rg_system_init(32000, &handlers, NULL);
-    app->configNs = "launcher";
-    app->isLauncher = true;
-    
+app->configNs = "launcher";
+app->isLauncher = true;
 
-    if (!rg_storage_ready())
+rg_task_delay(50);
+if (rg_input_read_gamepad() & RG_KEY_B)
+    rg_system_switch_app("boot-menu", NULL, NULL, 0);
+
+if (!rg_storage_ready())
     {
         rg_display_clear(C_SKY_BLUE);
         rg_gui_alert(_("SD Card Error"), _("Storage mount failed.\nMake sure the card is FAT32."));
