@@ -446,4 +446,137 @@ bool rg_input_read_gamepad_raw(uint32_t *out)
         *out = state;
     return true;
 }
-// The remaining implementation for input task handling, device initialization, deinitialization, and helper functions (such as rg_input_init, rg_input_read_gamepad, and key name mappings) concludes the rg_input.c component file.
+static void input_task(void *arg)
+{
+    uint8_t debounce[RG_KEY_COUNT];
+    uint32_t local_gamepad_state = 0;
+    uint32_t state;
+    int64_t next_battery_update = 0;
+
+    memset(debounce, 0xFF, sizeof(debounce));
+    input_task_running = true;
+
+    while (input_task_running)
+    {
+        if (rg_input_read_gamepad_raw(&state))
+        {
+            for (int i = 0; i < RG_KEY_COUNT; ++i)
+            {
+                uint32_t val = ((debounce[i] << 1) | ((state >> i) & 1));
+                debounce[i] = val & 0xFF;
+
+                if ((val & ((1 << RG_GAMEPAD_DEBOUNCE_PRESS) - 1)) == ((1 << RG_GAMEPAD_DEBOUNCE_PRESS) - 1))
+                {
+                    local_gamepad_state |= (1 << i);
+                }
+                else if ((val & ((1 << RG_GAMEPAD_DEBOUNCE_RELEASE) - 1)) == 0)
+                {
+                    local_gamepad_state &= ~(1 << i);
+                }
+            }
+            gamepad_state = local_gamepad_state;
+        }
+
+        if (rg_system_timer() >= next_battery_update)
+        {
+            rg_battery_t temp = {0};
+            if (rg_input_read_battery_raw(&temp))
+            {
+                if (fabsf(battery_state.level - temp.level) < RG_BATTERY_UPDATE_THRESHOLD)
+                    temp.level = battery_state.level;
+                if (fabsf(battery_state.volts - temp.volts) < RG_BATTERY_UPDATE_THRESHOLD_VOLT)
+                    temp.volts = battery_state.volts;
+            }
+            battery_state = temp;
+            next_battery_update = rg_system_timer() + 2 * 1000000;
+        }
+
+        rg_task_delay(10);
+    }
+
+    input_task_running = false;
+    gamepad_state = -1;
+}
+
+void rg_input_init(void)
+{
+    RG_ASSERT(!input_task_running, "Input already initialized!");
+#ifdef ESP_PLATFORM
+    gamepad_mapped |= RG_KEY_UP | RG_KEY_RIGHT | RG_KEY_DOWN | RG_KEY_LEFT |
+                      RG_KEY_SELECT | RG_KEY_START | RG_KEY_MENU | RG_KEY_OPTION |
+                      RG_KEY_A | RG_KEY_B | RG_KEY_X | RG_KEY_Y | RG_KEY_L | RG_KEY_R;
+#endif
+
+#if defined(RG_GAMEPAD_ADC_MAP)
+    RG_LOGI("Initializing ADC gamepad driver...");
+    adc1_config_width(ADC_WIDTH_MAX - 1);
+    for (size_t i = 0; i < RG_COUNT(keymap_adc); ++i)
+    {
+        const rg_keymap_adc_t *mapping = &keymap_adc[i];
+        if (mapping->unit == ADC_UNIT_1)
+            adc1_config_channel_atten(mapping->channel, mapping->atten);
+        else if (mapping->unit == ADC_UNIT_2)
+            adc2_config_channel_atten(mapping->channel, mapping->atten);
+        else
+            RG_LOGE("Invalid ADC unit %d!", (int)mapping->unit);
+    }
+    UPDATE_GLOBAL_MAP(keymap_adc);
+#endif
+#if defined(RG_GAMEPAD_GPIO_MAP)
+    RG_LOGI("Initializing GPIO gamepad driver...");
+    for (size_t i = 0; i < RG_COUNT(keymap_gpio); ++i)
+    {
+        const rg_keymap_gpio_t *mapping = &keymap_gpio[i];
+        gpio_set_direction(mapping->num, GPIO_MODE_INPUT);
+        if (mapping->pullup && mapping->pulldown)
+            gpio_set_pull_mode(mapping->num, GPIO_PULLUP_PULLDOWN);
+        else if (mapping->pullup || mapping->pulldown)
+            gpio_set_pull_mode(mapping->num, mapping->pullup ? GPIO_PULLUP_ONLY : GPIO_PULLDOWN_ONLY);
+        else
+            gpio_set_pull_mode(mapping->num, GPIO_FLOATING);
+    }
+    UPDATE_GLOBAL_MAP(keymap_gpio);
+#endif
+
+#if defined(RG_GAMEPAD_I2C_MAP)
+    RG_LOGI("Initializing I2C gamepad driver...");
+    rg_i2c_init();
+#if defined(RG_I2C_GPIO_DRIVER)
+    for (size_t i = 0; i < RG_COUNT(keymap_i2c); ++i)
+    {
+        const rg_keymap_i2c_t *mapping = &keymap_i2c[i];
+        if (mapping->pullup)
+            rg_i2c_gpio_set_direction(mapping->num, RG_GPIO_INPUT_PULLUP);
+        else
+            rg_i2c_gpio_set_direction(mapping->num, RG_GPIO_INPUT);
+    }
+#elif defined(RG_TARGET_T_DECK_PLUS)
+    rg_i2c_write_byte(T_DECK_KBD_ADDRESS, -1, T_DECK_KBD_MODE_RAW_CMD);
+#endif
+    UPDATE_GLOBAL_MAP(keymap_i2c);
+#endif
+
+#if defined(RG_GAMEPAD_KBD_MAP)
+    RG_LOGI("Initializing KBD gamepad driver...");
+    UPDATE_GLOBAL_MAP(keymap_kbd);
+#endif
+
+#if defined(RG_GAMEPAD_SERIAL_MAP)
+    RG_LOGI("Initializing SERIAL gamepad driver...");
+    gpio_set_direction(RG_GPIO_GAMEPAD_CLOCK, GPIO_MODE_OUTPUT);
+    gpio_set_direction(RG_GPIO_GAMEPAD_LATCH, GPIO_MODE_OUTPUT);
+    gpio_set_direction(RG_GPIO_GAMEPAD_DATA, GPIO_MODE_INPUT);
+    gpio_set_level(RG_GPIO_GAMEPAD_LATCH, 0);
+    gpio_set_level(RG_GPIO_GAMEPAD_CLOCK, 1);
+    UPDATE_GLOBAL_MAP(keymap_serial);
+#endif
+#if RG_BATTERY_DRIVER == 1
+    // ADC battery driver initialization (ADC1/ADC2 setup)
+    // ...
+#endif
+    // Raw gamepad reading and task creation
+    // ...
+}
+
+// Deinitialization, state checks, reading functions, and key name mappings follow.
+// (Includes rg_input_deinit, rg_input_key_is_present, rg_input_read_gamepad, rg_input_key_is_pressed, rg_input_wait_for_key, rg_input_read_battery, and rg_input_get_key_name)
