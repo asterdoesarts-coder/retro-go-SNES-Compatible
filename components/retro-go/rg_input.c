@@ -125,21 +125,23 @@ static bool sega_try_read(uint32_t *out_state)
     if (left1)  state |= RG_KEY_LEFT;
     if (right1) state |= RG_KEY_RIGHT;
 
-    if (btnA)   state |= RG_KEY_B;
-    if (btnB)   state |= RG_KEY_A;
-    if (btnY)   state |= RG_KEY_Y;
-    if (btnX)   state |= RG_KEY_X;
-    if (btnZ)   state |= RG_KEY_L;
-    if (btnC)   state |= RG_KEY_R;
-    if (start)  state |= RG_KEY_START;
-    if (mode)   state |= RG_KEY_SELECT;
+    // SNES / Super Mario World 6-button mapping
+    if (btnA)   state |= RG_KEY_B;      // Sega A -> SNES B (Jump)
+    if (btnB)   state |= RG_KEY_A;      // Sega B -> SNES A (Spin Jump)
+    if (btnY)   state |= RG_KEY_Y;      // Sega Y -> SNES Y (Dash)
+    if (btnX)   state |= RG_KEY_X;      // Sega X -> SNES X (Item)
+    if (btnZ)   state |= RG_KEY_L;      // Sega Z -> SNES L
+    if (btnC)   state |= RG_KEY_R;      // Sega C -> SNES R
+    if (start)  state |= RG_KEY_START;  // Sega Start -> Start
+    if (mode)   state |= RG_KEY_SELECT; // Sega Mode -> Select
 
     if (start && mode)
-        state |= RG_KEY_MENU;
+        state |= RG_KEY_MENU;           // Start + Mode -> Retro-Go Menu
 
     *out_state = state;
     return true;
 }
+
 static uint32_t psx_read_gamepad(void)
 {
     static bool initialized = false;
@@ -171,7 +173,6 @@ static uint32_t psx_read_gamepad(void)
     rx[1] = psx_transfer(0x42);
     rx[2] = psx_transfer(0x00);
 
-    // Accept both Digital (0x41) and Analog (0x73) valid responses
     bool valid = (rx[2] == 0x5A) && (rx[1] == 0x41 || rx[1] == 0x73);
 
     if (valid)
@@ -199,7 +200,6 @@ static uint32_t psx_read_gamepad(void)
             return sega_state;
         }
 
-        // Hold last button state across brief glitches instead of stuttering
         if (++miss_count <= 4)
             return last_valid_state;
         last_valid_state = 0;
@@ -209,7 +209,6 @@ static uint32_t psx_read_gamepad(void)
     miss_count = 0;
     uint32_t state = 0;
 
-    // Digital D-Pad, Start, Select
     if (!(rx[3] & (1 << 0))) state |= RG_KEY_SELECT;
     if (!(rx[3] & (1 << 3))) state |= RG_KEY_START;
     if (!(rx[3] & (1 << 4))) state |= RG_KEY_UP;
@@ -217,26 +216,22 @@ static uint32_t psx_read_gamepad(void)
     if (!(rx[3] & (1 << 6))) state |= RG_KEY_DOWN;
     if (!(rx[3] & (1 << 7))) state |= RG_KEY_LEFT;
 
-    // Face & Shoulder Buttons
-    if (!(rx[4] & (1 << 0))) state |= RG_KEY_MENU;   // L2 -> Retro-Go Menu
-    if (!(rx[4] & (1 << 1))) state |= RG_KEY_OPTION; // R2 -> Retro-Go Option
-    if (!(rx[4] & (1 << 2))) state |= RG_KEY_L;      // L1 -> L
-    if (!(rx[4] & (1 << 3))) state |= RG_KEY_R;      // R1 -> R
-    if (!(rx[4] & (1 << 4))) state |= RG_KEY_X;      // Triangle -> X
-    if (!(rx[4] & (1 << 5))) state |= RG_KEY_A;      // Circle -> A
-    if (!(rx[4] & (1 << 6))) state |= RG_KEY_B;      // Cross -> B
-    if (!(rx[4] & (1 << 7))) state |= RG_KEY_Y;      // Square -> Y
+    if (!(rx[4] & (1 << 0))) state |= RG_KEY_MENU;
+    if (!(rx[4] & (1 << 1))) state |= RG_KEY_OPTION;
+    if (!(rx[4] & (1 << 2))) state |= RG_KEY_L;
+    if (!(rx[4] & (1 << 3))) state |= RG_KEY_R;
+    if (!(rx[4] & (1 << 4))) state |= RG_KEY_X;
+    if (!(rx[4] & (1 << 5))) state |= RG_KEY_A;
+    if (!(rx[4] & (1 << 6))) state |= RG_KEY_B;
+    if (!(rx[4] & (1 << 7))) state |= RG_KEY_Y;
 
-    // Dual Analog Sticks (when ANALOG red LED is lit)
     if (rx[1] == 0x73)
     {
-        // Left Stick: Walk Up/Down & Move Left/Right (works in SMW, SMB1, AND Doom)
         if (rx[8] < 70)  state |= RG_KEY_UP;
         if (rx[8] > 185) state |= RG_KEY_DOWN;
         if (rx[7] < 70)  state |= RG_KEY_LEFT;
         if (rx[7] > 185) state |= RG_KEY_RIGHT;
 
-        // Right Stick: Turn Camera Left/Right in Doom (also works as Left/Right)
         if (rx[5] < 70)  state |= RG_KEY_LEFT;
         if (rx[5] > 185) state |= RG_KEY_RIGHT;
     }
@@ -298,6 +293,7 @@ static inline int adc_get_raw(adc_unit_t unit, adc_channel_t channel)
     return -1;
 }
 #endif
+
 bool rg_input_read_battery_raw(rg_battery_t *out)
 {
     uint32_t raw_value = 0;
@@ -446,6 +442,7 @@ bool rg_input_read_gamepad_raw(uint32_t *out)
         *out = state;
     return true;
 }
+
 static void input_task(void *arg)
 {
     uint8_t debounce[RG_KEY_COUNT];
@@ -453,6 +450,7 @@ static void input_task(void *arg)
     uint32_t state;
     int64_t next_battery_update = 0;
 
+    // Start the task with debounce history full to allow a button held during boot to be detected
     memset(debounce, 0xFF, sizeof(debounce));
     input_task_running = true;
 
@@ -467,11 +465,11 @@ static void input_task(void *arg)
 
                 if ((val & ((1 << RG_GAMEPAD_DEBOUNCE_PRESS) - 1)) == ((1 << RG_GAMEPAD_DEBOUNCE_PRESS) - 1))
                 {
-                    local_gamepad_state |= (1 << i);
+                    local_gamepad_state |= (1 << i); // Pressed
                 }
                 else if ((val & ((1 << RG_GAMEPAD_DEBOUNCE_RELEASE) - 1)) == 0)
                 {
-                    local_gamepad_state &= ~(1 << i);
+                    local_gamepad_state &= ~(1 << i); // Released
                 }
             }
             gamepad_state = local_gamepad_state;
@@ -488,7 +486,7 @@ static void input_task(void *arg)
                     temp.volts = battery_state.volts;
             }
             battery_state = temp;
-            next_battery_update = rg_system_timer() + 2 * 1000000;
+            next_battery_update = rg_system_timer() + 2 * 1000000; // update every 2 seconds
         }
 
         rg_task_delay(10);
@@ -501,7 +499,7 @@ static void input_task(void *arg)
 void rg_input_init(void)
 {
     RG_ASSERT(!input_task_running, "Input already initialized!");
-#ifdef ESP_PLATFORM
+    #ifdef ESP_PLATFORM
     gamepad_mapped |= RG_KEY_UP | RG_KEY_RIGHT | RG_KEY_DOWN | RG_KEY_LEFT |
                       RG_KEY_SELECT | RG_KEY_START | RG_KEY_MENU | RG_KEY_OPTION |
                       RG_KEY_A | RG_KEY_B | RG_KEY_X | RG_KEY_Y | RG_KEY_L | RG_KEY_R;
@@ -522,6 +520,7 @@ void rg_input_init(void)
     }
     UPDATE_GLOBAL_MAP(keymap_adc);
 #endif
+
 #if defined(RG_GAMEPAD_GPIO_MAP)
     RG_LOGI("Initializing GPIO gamepad driver...");
     for (size_t i = 0; i < RG_COUNT(keymap_gpio); ++i)
@@ -570,13 +569,99 @@ void rg_input_init(void)
     gpio_set_level(RG_GPIO_GAMEPAD_CLOCK, 1);
     UPDATE_GLOBAL_MAP(keymap_serial);
 #endif
-#if RG_BATTERY_DRIVER == 1
-    // ADC battery driver initialization (ADC1/ADC2 setup)
-    // ...
+
+
+#if RG_BATTERY_DRIVER == 1 /* ADC */
+    RG_LOGI("Initializing ADC battery driver...");
+    if (RG_BATTERY_ADC_UNIT == ADC_UNIT_1)
+    {
+        adc1_config_width(ADC_WIDTH_MAX - 1); // there is no adc2_config_width
+        adc1_config_channel_atten(RG_BATTERY_ADC_CHANNEL, ADC_ATTEN_DB_11);
+        esp_adc_cal_characterize(ADC_UNIT_1, ADC_ATTEN_DB_11, ADC_WIDTH_MAX - 1, 1100, &adc_chars);
+    }
+    else if (RG_BATTERY_ADC_UNIT == ADC_UNIT_2)
+    {
+        adc2_config_channel_atten(RG_BATTERY_ADC_CHANNEL, ADC_ATTEN_DB_11);
+        esp_adc_cal_characterize(ADC_UNIT_2, ADC_ATTEN_DB_11, ADC_WIDTH_MAX - 1, 1100, &adc_chars);
+    }
+    else
+    {
+        RG_LOGE("Only ADC1 and ADC2 are supported for ADC battery driver!");
+    }
 #endif
-    // Raw gamepad reading and task creation
-    // ...
+
+    // The first read returns bogus data in some drivers, waste it.
+    rg_input_read_gamepad_raw(NULL);
+
+    // Start background polling
+    rg_task_create("rg_input", &input_task, NULL, 3 * 1024, RG_TASK_PRIORITY_6, 1);
+    while (gamepad_state == -1)
+        rg_task_yield();
+    RG_LOGI("Input ready. state=" PRINTF_BINARY_16 "\n", PRINTF_BINVAL_16(gamepad_state));
 }
 
-// Deinitialization, state checks, reading functions, and key name mappings follow.
-// (Includes rg_input_deinit, rg_input_key_is_present, rg_input_read_gamepad, rg_input_key_is_pressed, rg_input_wait_for_key, rg_input_read_battery, and rg_input_get_key_name)
+void rg_input_deinit(void)
+{
+    input_task_running = false;
+    // while (gamepad_state != -1)
+    //     rg_task_yield();
+    RG_LOGI("Input terminated.\n");
+}
+
+bool rg_input_key_is_present(rg_key_t mask)
+{
+    return (gamepad_mapped & mask) == mask;
+}
+
+uint32_t rg_input_read_gamepad(void)
+{
+#ifdef RG_TARGET_SDL2
+    SDL_PumpEvents();
+#endif
+    return gamepad_state;
+}
+
+bool rg_input_key_is_pressed(rg_key_t mask)
+{
+    return (bool)(rg_input_read_gamepad() & mask);
+}
+
+bool rg_input_wait_for_key(rg_key_t mask, bool pressed, int timeout_ms)
+{
+    int64_t expiration = timeout_ms < 0 ? INT64_MAX : (rg_system_timer() + timeout_ms * 1000);
+    while (rg_input_key_is_pressed(mask) != pressed)
+    {
+        if (rg_system_timer() > expiration)
+            return false;
+        rg_task_delay(10);
+    }
+    return true;
+}
+
+rg_battery_t rg_input_read_battery(void)
+{
+    return battery_state;
+}
+
+const char *rg_input_get_key_name(rg_key_t key)
+{
+    switch (key)
+    {
+    case RG_KEY_UP: return "Up";
+    case RG_KEY_RIGHT: return "Right";
+    case RG_KEY_DOWN: return "Down";
+    case RG_KEY_LEFT: return "Left";
+    case RG_KEY_SELECT: return "Select";
+    case RG_KEY_START: return "Start";
+    case RG_KEY_MENU: return "Menu";
+    case RG_KEY_OPTION: return "Option";
+    case RG_KEY_A: return "A";
+    case RG_KEY_B: return "B";
+    case RG_KEY_X: return "X";
+    case RG_KEY_Y: return "Y";
+    case RG_KEY_L: return "Left Shoulder";
+    case RG_KEY_R: return "Right Shoulder";
+    case RG_KEY_NONE: return "None";
+    default: return "Unknown";
+    }
+}
