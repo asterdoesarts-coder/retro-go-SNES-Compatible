@@ -125,7 +125,7 @@ static bool sega_try_read(uint32_t *out_state)
     if (left1)  state |= RG_KEY_LEFT;
     if (right1) state |= RG_KEY_RIGHT;
 
-    // SNES / Super Mario World 6-button mapping
+        // SNES / Super Mario World 6-button mapping
     if (btnA)   state |= RG_KEY_B;      // Sega A -> SNES B (Jump)
     if (btnB)   state |= RG_KEY_A;      // Sega B -> SNES A (Spin Jump)
     if (btnY)   state |= RG_KEY_Y;      // Sega Y -> SNES Y (Dash)
@@ -135,9 +135,17 @@ static bool sega_try_read(uint32_t *out_state)
     if (start)  state |= RG_KEY_START;  // Sega Start -> Start
     if (mode)   state |= RG_KEY_SELECT; // Sega Mode -> Select
 
-    if (start && mode)
-        state |= RG_KEY_MENU;           // Start + Mode -> Retro-Go Menu
-
+    // Match PS1 L2 (Resume/Save/Load/Quit) & R2 (Brightness/Volume/Speed)
+    if (start && btnZ)
+    {
+        state &= ~(RG_KEY_START | RG_KEY_L); // Block game pause/scroll
+        state |= RG_KEY_MENU;
+    }
+    if (start && btnC)
+    {
+        state &= ~(RG_KEY_START | RG_KEY_R); // Block game pause/scroll
+        state |= RG_KEY_OPTION;
+    }
     *out_state = state;
     return true;
 }
