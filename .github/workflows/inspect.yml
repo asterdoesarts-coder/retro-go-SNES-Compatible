@@ -1,0 +1,19 @@
+name: Inspect
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Inspect
+        run: |
+          echo "== partition files =="
+          find . -name "partitions*.csv" -not -path "./.git/*" -exec sh -c 'echo "--- $1"; cat "$1"' _ {} \;
+          echo "== targets =="
+          ls components/retro-go/targets 2>/dev/null
+          echo "== sdkconfig =="
+          grep -rhE "PARTITION|FLASHSIZE|OTA|ROLLBACK" --include="sdkconfig*" . | sort -u
+          echo "== boot switching =="
+          grep -rn -B3 -A3 "esp_ota_set_boot_partition\|esp_ota_mark_app_valid\|esp_restart" --include=*.c --include=*.h . | head -150
