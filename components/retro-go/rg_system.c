@@ -155,6 +155,22 @@ static bool update_boot_config(const char *partition, const char *name, const ch
     return true;
 }
 
+// Make the next reset (power cycle, crash, reset button) land in the boot menu instead of
+// whichever Retro-Go app ran last. Only writes flash when the boot target actually changes.
+static void boot_menu_on_next_reset(void)
+{
+#if defined(ESP_PLATFORM)
+    const esp_partition_t *menu = esp_partition_find_first(
+            ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_ANY, "boot-menu");
+    const esp_partition_t *current = esp_ota_get_boot_partition();
+    if (menu && (!current || strncmp(current->label, "boot-menu", 16) != 0))
+        esp_ota_set_boot_partition(menu);
+#endif
+}
+
+// Defined further down (public API), declared here so the check above can use it
+bool rg_system_have_app(const char *app);
+
 static void update_memory_statistics(void)
 {
 #ifdef ESP_PLATFORM
@@ -526,7 +542,9 @@ rg_app_t *rg_system_init(int sampleRate, const rg_handlers_t *handlers, void *_u
         rg_gui_alert("External memory not detected", "Boot will continue but it will surely crash...");
 
     if (app.bootFlags & RG_BOOT_ONCE)
-        update_boot_config(RG_APP_LAUNCHER, NULL, NULL, 0);
+        update_boot_config(rg_system_have_app("boot-menu") ? "boot-menu" : RG_APP_LAUNCHER, NULL, NULL, 0);
+    else
+        boot_menu_on_next_reset();
 
     rg_task_create("rg_sysmon", &system_monitor_task, NULL, 3 * 1024, RG_TASK_PRIORITY_5, -1);
     app.initialized = true;
