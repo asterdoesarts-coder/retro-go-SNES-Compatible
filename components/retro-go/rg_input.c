@@ -12,6 +12,10 @@
 // This hardcoded value is the first thing to check if something stops working!
 #define ADC_ATTEN_DB_11 3
 #include <rom/ets_sys.h>
+#ifdef RG_ENABLE_USB_KEYBOARD
+void rg_usb_kbd_init(void);
+uint32_t rg_usb_kbd_read(void);
+#endif
 
 #define PSX_DATA_PIN 15 // Shared with Sega Pin 1 (Up / Z)
 #define PSX_CMD_PIN  16 // Shared with Sega Pin 2 (Down / Y)
@@ -344,6 +348,9 @@ bool rg_input_read_gamepad_raw(uint32_t *out)
     uint32_t state = 0;
 #ifdef ESP_PLATFORM
     state |= psx_read_gamepad();
+#ifdef RG_ENABLE_USB_KEYBOARD
+    state |= rg_usb_kbd_read();
+#endif
 #endif
 
 #if defined(RG_GAMEPAD_ADC_MAP)
@@ -507,6 +514,9 @@ static void input_task(void *arg)
 void rg_input_init(void)
 {
     RG_ASSERT(!input_task_running, "Input already initialized!");
+#ifdef RG_ENABLE_USB_KEYBOARD
+    rg_usb_kbd_init();
+#endif
     #ifdef ESP_PLATFORM
     gamepad_mapped |= RG_KEY_UP | RG_KEY_RIGHT | RG_KEY_DOWN | RG_KEY_LEFT |
                       RG_KEY_SELECT | RG_KEY_START | RG_KEY_MENU | RG_KEY_OPTION |
