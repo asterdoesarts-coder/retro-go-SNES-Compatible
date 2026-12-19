@@ -1,5 +1,9 @@
 name: Build Retro-Go ESP32-S3
 on: [workflow_dispatch]
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -9,60 +13,74 @@ jobs:
         with:
           submodules: recursive
 
+      # One-time, safe to re-run: connects the USB keyboard driver to Retro-Go's input code.
+      # It saves the change back into your repo, so after the first run this step does nothing.
+      - name: Hook USB keyboard into rg_input.c
+        shell: bash
+        run: |
+          git config --global --add safe.directory "*"
+          python3 - <<'PY'
+          p = "components/retro-go/rg_input.c"
+          s = open(p, encoding="utf-8", newline="").read()
+          if "rg_usb_kbd_read" in s:
+              print("rg_input.c already hooked")
+          else:
+              def swap(s, anchor, extra, before=False):
+                  assert s.count(anchor) == 1, "anchor not found exactly once: " + anchor
+                  return s.replace(anchor, (extra + anchor) if before else (anchor + extra), 1)
+              s = swap(s, "#include <rom/ets_sys.h>",
+                  "\n#ifdef RG_ENABLE_USB_KEYBOARD\nvoid rg_usb_kbd_init(void);\nuint32_t rg_usb_kbd_read(void);\n#endif")
+              s = swap(s, "state |= psx_read_gamepad();",
+                  "\n#ifdef RG_ENABLE_USB_KEYBOARD\n    state |= rg_usb_kbd_read();\n#endif")
+              s = swap(s, 'RG_ASSERT(!input_task_running, "Input already initialized!");',
+                  "\n#ifdef RG_ENABLE_USB_KEYBOARD\n    rg_usb_kbd_init();\n#endif")
+              open(p, "w", encoding="utf-8", newline="").write(s)
+              print("rg_input.c hooked")
+          PY
+          git add components/retro-go/rg_input.c
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git commit -m "Hook USB keyboard into rg_input.c"
+            git push || echo "Could not push (check Settings > Actions > Workflow permissions). Build continues."
+          fi
+
       - name: Build IMG
         shell: bash
         run: |
           set -o pipefail
-          git config --global --add safe.directory "*"
           . /opt/esp/idf/export.sh
           python3 rg_tool.py build-img --target esp32-s3-devkit 2>&1 | tee build.log
 
-      - name: Report sizes
+      # Compares every app with the slot size in your flashed partition table
+      - name: Slot check
         if: always()
         shell: bash
         run: |
-          mkdir -p diag
-          {
-            echo "== images =="
-            ls -l *.img
-            echo "== app bins =="
-            ls -l */build/*.bin 2>/dev/null
-            echo "== generated partitions =="
-            cat partitions.csv 2>/dev/null
-            echo "== partition code in rg_tool =="
-            grep -n -i -B2 -A15 "partition" rg_tool.py | head -200
-            echo "== target config =="
-            ls components/retro-go/targets/esp32-s3-devkit
-            cat components/retro-go/targets/esp32-s3-devkit/env.py 2>/dev/null
-            echo "== free space lines from build log =="
-            grep -i -E "free|smallest app partition|Project build complete" build.log
-          } > diag/report.txt 2>&1
-          cat diag/report.txt
-
-      - name: Diff against upstream Retro-Go
-        if: always()
-        shell: bash
-        run: |
-          git config --global --add safe.directory "*"
-          git remote add upstream https://github.com/ducalex/retro-go.git || true
-          git fetch upstream master || git fetch upstream main || true
-          BASE=$(git rev-parse --verify -q upstream/master || git rev-parse --verify -q upstream/main || true)
-          if [ -n "$BASE" ]; then
-            git diff --stat "$BASE" HEAD -- . ':!components/*/submodules' > diag/diff-stat.txt || true
-            git diff "$BASE" HEAD > diag/diff-vs-upstream.patch || true
-            cat diag/diff-stat.txt
-          else
-            echo "Could not fetch upstream" > diag/diff-stat.txt
-          fi
-          cp build.log diag/build.log 2>/dev/null || true
+          check() {
+            f="$1/build/$1.bin"; slot=$2
+            if [ -f "$f" ]; then
+              sz=$(stat -c%s "$f")
+              printf "%-12s bin=%8d slot=%8d free=%8d  %s\n" "$1" "$sz" "$slot" "$((slot - sz))" \
+                "$([ $sz -le $slot ] && echo OK || echo OVERFLOW)"
+            else
+              echo "$1: no bin built"
+            fi
+          }
+          echo "== fit in your CURRENT flashed slots =="
+          check launcher   1179648
+          check retro-core 1048576
+          check prboom-go   917504
+          check gwenesis   1048576
+          check fmsx        720896
+          echo "== USB keyboard code =="
+          grep -c "usb_host" build.log || true
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: retro-go-esp32s3-snes
-          path: "*.img"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: diagnostics
-          path: diag/
+          path: |
+            *.img
+            */build/*.bin
+            build.log
